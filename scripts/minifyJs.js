@@ -1,6 +1,7 @@
-const { readdirSync, readFileSync, statSync, writeFileSync } = require("fs");
+const { readFileSync, writeFileSync } = require("fs");
 const { minify } = require("terser");
-const { extname, join } = require("path");
+const { extname } = require("path");
+const { walkFiles } = require("./lib/walkFiles");
 
 const OUT_PATH = "out";
 
@@ -14,26 +15,26 @@ const JS_MINIFIER_CONFIG = {
   sourceMap: false,
 };
 
-const minifyJsFiles = (path) =>
-  Promise.all(
-    readdirSync(path).map(async (entry) => {
-      const fullPath = join(path, entry);
-      const stats = statSync(fullPath);
-
-      if (stats.isDirectory()) {
-        minifyJsFiles(fullPath);
-      } else if (extname(entry).toLowerCase() === ".js") {
-        const js = readFileSync(fullPath);
-        const { code: minifiedJs, error } = await minify(
-          js.toString(),
-          JS_MINIFIER_CONFIG
-        );
-
-        if (!error && minifiedJs?.length > 0) {
-          writeFileSync(fullPath, minifiedJs);
-        }
-      }
-    })
+const minifyJsFile = async (fullPath) => {
+  const js = readFileSync(fullPath);
+  const { code: minifiedJs, error } = await minify(
+    js.toString(),
+    JS_MINIFIER_CONFIG
   );
+
+  if (!error && minifiedJs?.length > 0) {
+    writeFileSync(fullPath, minifiedJs);
+  }
+};
+
+const minifyJsFiles = (path) => {
+  const tasks = [];
+
+  walkFiles(path, (fullPath, entry) => {
+    if (extname(entry).toLowerCase() === ".js") tasks.push(minifyJsFile(fullPath));
+  });
+
+  return Promise.all(tasks);
+};
 
 minifyJsFiles(OUT_PATH);

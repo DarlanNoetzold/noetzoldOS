@@ -1,30 +1,26 @@
-const { readdirSync, readFileSync, writeFileSync, statSync } = require("fs");
-const { extname, join } = require("path");
+const { readFileSync, writeFileSync } = require("fs");
+const { extname } = require("path");
 const { parse } = require("ini");
+const { walkFiles } = require("./lib/walkFiles");
 
 const PUBLIC_DIR = "public";
 const SHORTCUT_EXTENSION = ".url";
 
 const getAllShortcuts = (rootPath) => {
   const shortcutData = {};
-  const readDirectory = (directory) =>
-    readdirSync(directory).forEach((entry) => {
-      const currentPath = join(directory, entry);
 
-      if (statSync(currentPath).isDirectory()) readDirectory(currentPath);
-      else if (extname(entry).toLowerCase() === SHORTCUT_EXTENSION) {
-        const dirName = directory.replace(PUBLIC_DIR, "").replace(/\\/g, "/");
+  walkFiles(rootPath, (fullPath, entry, directory) => {
+    if (extname(entry).toLowerCase() !== SHORTCUT_EXTENSION) return;
 
-        if (!shortcutData[dirName]) shortcutData[dirName] = {};
+    const dirName = directory.replace(PUBLIC_DIR, "").replace(/\\/g, "/");
 
-        const { InternetShortcut } =
-          parse(readFileSync(currentPath).toString()) || {};
+    if (!shortcutData[dirName]) shortcutData[dirName] = {};
 
-        if (InternetShortcut) shortcutData[dirName][entry] = InternetShortcut;
-      }
-    });
+    const { InternetShortcut } =
+      parse(readFileSync(fullPath).toString()) || {};
 
-  readDirectory(rootPath);
+    if (InternetShortcut) shortcutData[dirName][entry] = InternetShortcut;
+  });
 
   return shortcutData;
 };
